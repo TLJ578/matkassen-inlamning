@@ -1,13 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import {
-  delsumma,
-  frakt,
-  hittaKasse,
-  momsDel,
-  rabatt,
-  summera,
-} from '../../src/pris';
+import { delsumma, frakt, hittaKasse, momsDel, rabatt, summera } from '../../src/pris';
 
 const vego = hittaKasse('vego');
 
@@ -16,12 +9,9 @@ describe('pris', () => {
     expect(delsumma(vego, 2)).toBe(109800);
   });
 
+  // Omskriven från tautologisk try/catch: kräver nu att OGILTIGT_ANTAL faktiskt kastas.
   test('noll kassar går inte att beställa', () => {
-    try {
-      delsumma(vego, 0);
-    } catch (fel) {
-      expect(fel).toBeInstanceOf(Error);
-    }
+    expect(() => delsumma(vego, 0)).toThrow('OGILTIGT_ANTAL');
   });
 
   test('20 procent rabatt på en vegokasse är 109,80 kr', () => {
@@ -38,8 +28,14 @@ describe('pris', () => {
     expect(frakt(100000)).toBe(0);
   });
 
-  test('en beställning går att summera', () => {
-    const summering = summera(vego, 1, 0);
-    expect(summering).toBeDefined();
+  // Omskriven från toBeDefined(): kontrollerar nu alla fem fält med facit räknat ur US-2.
+  test('en vegokasse summeras till 608 kr, varav 65,14 kr moms', () => {
+    expect(summera(vego, 1, 0)).toEqual({
+      delsummaOre: 54900,
+      rabattOre: 0,
+      fraktOre: 5900,
+      attBetalaOre: 60800,
+      momsOre: 6514,
+    });
   });
 });

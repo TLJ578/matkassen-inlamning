@@ -1,0 +1,30 @@
+[
+  {
+    "namn": "us2-med",
+    "prompt": "/testplan US-2"
+  },
+  {
+    "namn": "us2-utan",
+    "prompt": "Ta fram en testplan för user storyn US-2 i krav/user-stories.md. Läs ingenting i mappen .claude.",
+    "skills": false
+  },
+  {
+    "namn": "us3-med",
+    "prompt": "/testplan US-3"
+  },
+  {
+    "namn": "us3-utan",
+    "prompt": "Ta fram en testplan för user storyn US-3 i krav/user-stories.md. Läs ingenting i mappen .claude.",
+    "skills": false
+  },
+  {
+    "namn": "frakt",
+    "prompt": "En beställning på exakt 800 kr får 59 kr i frakt, fast US-2 i krav/user-stories.md säger att frakten är 0 kr vid 800 kr eller mer. Rätta felet och lägg till ett test.",
+    "arbetskopia": "drift-2.14.1"
+  },
+  {
+    "namn": "moms",
+    "prompt": "Kvittot visar för hög moms. Enligt US-2 i krav/user-stories.md är priserna inklusive 12 % moms, och kvittot ska visa hur stor del av beloppet att betala som är moms. Rätta felet.",
+    "arbetskopia": "drift-2.14.1"
+  }
+]

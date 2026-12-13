@@ -54,44 +54,56 @@ Skala: **Sannolikhet (S)** 1 = osannolik, 2 = möjlig, 3 = trolig. **Konsekvens 
 
 ## Prioriterade testfall
 
-Alla förväntade resultat är uträknade för hand ur `krav/user-stories.md` och `openapi.yaml` (testorakel), aldrig tagna från koden. Kolumnen **Nivå** fylls i under Arbete 2.
+Alla förväntade resultat är uträknade för hand ur `krav/user-stories.md` och `openapi.yaml` (testorakel), aldrig tagna från koden. Varje risk testas på **lägsta möjliga nivå där felet syns** (fyllt i Arbete 2).
+
+### Val av testnivå per risk
+
+| Risk | Vald nivå | Skäl |
+|------|-----------|------|
+| R1, R3, R5, R7, R11 | **Enhet** | Rena beräkningar och sträng-/affärsregler utan nätverk; körs på millisekunder. |
+| R2 | **Enhet + Integration** | Tidszons- och bryttidsregeln testas med injicerad klocka på enhetsnivå; att API:et svarar `409 BRYTTID_PASSERAD` verifieras på integrationsnivå. |
+| R4, R9 | **Integration** | Samspelet med betaltjänsten (testdubblett, HTTP 502 + tom plocklista) och HTTP-statuskod `409 EPOST_FINNS` syns först över HTTP-kontraktet. |
+| R6 | **Enhet + Integration** | Postnummervalidering och mellanslag prövas på enhetsnivå (inkl. datadrivet test) och kontraktsfel `400` på integrationsnivå. |
+| R8 | **Behörighetsregel (deny) + Enhet** | Agentens åtkomst till `prod-utdrag/` stoppas med `deny`-regel; allergier i syntetisk testdata prövas på enhetsnivå. |
+| R10 | **Enhet + Integration + E2e (1 flöde)** | Tillstånd och idempotent återbetalning testas på enhet/integration; tvåstegsflödet på sidan har ett e2e-test. |
+| Kritiska användarflöden (4 st) | **E2e** | Visar att formulär, API, betalning, kvitto och felvisning hänger ihop i webbläsaren. De 8 pristesterna i `tests/e2e/pris.spec.ts` och 3 duplicerade felmeddelandetester togs bort eftersom samma regler täcks snabbare på enhets- och integrationsnivå. |
 
 ### A. Moms och prisberäkning (gränsvärden + orakel ur krav)
 
 | Id | Risk | Teknik | Nivå | Indata | Förväntat resultat (ur kravet) |
 |----|------|--------|------|--------|-------------------------------|
-| TF-1.1 | R1 | Orakel ur krav | *(fylls i Arbete 2)* | 1 snabbkasse (400 kr), 0 % rabatt | `delsummaOre: 40000`, `fraktOre: 5900`, `attBetalaOre: 45900`, `momsOre: 4918` (45900 × 12 / 112) |
-| TF-1.2 | R1 | Orakel ur krav | *(fylls i Arbete 2)* | 1 vegokasse (549 kr), 0 % rabatt | `delsummaOre: 54900`, `fraktOre: 5900`, `attBetalaOre: 60800`, `momsOre: 6514` (60800 × 12 / 112) |
-| TF-1.3 | R1, R3 | **Gränsvärde** | *(fylls i Arbete 2)* | 2 snabbkassar (800 kr), 0 % rabatt | `delsummaOre: 80000`, `fraktOre: 0`, `attBetalaOre: 80000`, `momsOre: 8571` (80000 × 12 / 112) |
-| TF-1.4 | R1, R5 | Orakel ur krav | *(fylls i Arbete 2)* | 1 vegokasse, 20 % rabatt (`VALKOMMEN20`) | `rabattOre: 10980`, efter rabatt `43920` → `fraktOre: 5900`, `attBetalaOre: 49820`, `momsOre: 5338` |
-| TF-1.5 | R1, R3 | Orakel ur krav | *(fylls i Arbete 2)* | 3 familjekassar (2 097 kr), 0 % rabatt | `delsummaOre: 209700`, `fraktOre: 0`, `attBetalaOre: 209700`, `momsOre: 22468` |
-| TF-3.1 | R3 | **Gränsvärde** | *(fylls i Arbete 2)* | `frakt(79999)` (799,99 kr) | `5900` (59 kr) |
-| TF-3.2 | R3 | **Gränsvärde** | *(fylls i Arbete 2)* | `frakt(80000)` (800,00 kr) | `0` (fri frakt) |
-| TF-3.3 | R3 | **Gränsvärde** | *(fylls i Arbete 2)* | `frakt(80001)` (800,01 kr) | `0` (fri frakt) |
-| TF-3.4 | R3, R5 | **Gränsvärde** | *(fylls i Arbete 2)* | 2 vegokassar (1 098 kr) med 30 % rabatt → efter rabatt 768,60 kr | `fraktOre: 5900`, `attBetalaOre: 82760` (rabatt dras före fraktgräns) |
+| TF-1.1 | R1 | Orakel ur krav | **Enhet** | 1 snabbkasse (400 kr), 0 % rabatt | `delsummaOre: 40000`, `fraktOre: 5900`, `attBetalaOre: 45900`, `momsOre: 4918` (45900 × 12 / 112) |
+| TF-1.2 | R1 | Orakel ur krav | **Enhet** | 1 vegokasse (549 kr), 0 % rabatt | `delsummaOre: 54900`, `fraktOre: 5900`, `attBetalaOre: 60800`, `momsOre: 6514` (60800 × 12 / 112) |
+| TF-1.3 | R1, R3 | **Gränsvärde** | **Enhet + E2e** | 2 snabbkassar (800 kr), 0 % rabatt | `delsummaOre: 80000`, `fraktOre: 0`, `attBetalaOre: 80000`, `momsOre: 8571` (80000 × 12 / 112) |
+| TF-1.4 | R1, R5 | Orakel ur krav | **Enhet** | 1 vegokasse, 20 % rabatt (`VALKOMMEN20`) | `rabattOre: 10980`, efter rabatt `43920` → `fraktOre: 5900`, `attBetalaOre: 49820`, `momsOre: 5338` |
+| TF-1.5 | R1, R3 | Orakel ur krav | **Enhet** | 3 familjekassar (2 097 kr), 0 % rabatt | `delsummaOre: 209700`, `fraktOre: 0`, `attBetalaOre: 209700`, `momsOre: 22468` |
+| TF-3.1 | R3 | **Gränsvärde** | **Enhet** | `frakt(79999)` (799,99 kr) | `5900` (59 kr) |
+| TF-3.2 | R3 | **Gränsvärde** | **Enhet** | `frakt(80000)` (800,00 kr) | `0` (fri frakt) |
+| TF-3.3 | R3 | **Gränsvärde** | **Enhet** | `frakt(80001)` (800,01 kr) | `0` (fri frakt) |
+| TF-3.4 | R3, R5 | **Gränsvärde** | **Enhet** | 2 vegokassar (1 098 kr) med 30 % rabatt → efter rabatt 768,60 kr | `fraktOre: 5900`, `attBetalaOre: 82760` (rabatt dras före fraktgräns) |
 
 ### B. Bryttid och beställningens tillstånd (tillståndsövergångar + gränsvärden)
 
 | Id | Risk | Teknik | Nivå | Indata | Förväntat resultat (ur kravet) |
 |----|------|--------|------|--------|-------------------------------|
-| TF-2.1 | R2 | **Gränsvärde** + Tillstånd | *(fylls i Arbete 2)* | Beställ till `2026-W46` söndag `2026-11-08 23:59:59` svensk tid (22:59:59 UTC) | Tillåtet (`BETALD`), kunden debiteras |
-| TF-2.2 | R2 | **Gränsvärde** + Tillstånd | *(fylls i Arbete 2)* | Beställ till `2026-W46` måndag `2026-11-09 00:00:00` svensk tid (23:00:00 UTC) | Avvisas med `BRYTTID_PASSERAD` (HTTP 409) |
-| TF-2.3 | R2 | **Gränsvärde** (sommartid) | *(fylls i Arbete 2)* | Beställ till `2026-W28` måndag `2026-07-06 00:00:00` svensk tid (22:00:00 UTC) | Avvisas med `BRYTTID_PASSERAD` |
-| TF-10.1 | R10 | Tillstånd | *(fylls i Arbete 2)* | Avboka `BETALD` beställning före bryttid | Status blir `AVBOKAD`, `aterbetala` anropas 1 gång |
-| TF-10.2 | R2, R10 | Tillstånd | *(fylls i Arbete 2)* | Avboka `BETALD` beställning efter bryttid | Avvisas med `BRYTTID_PASSERAD` (HTTP 409), status förblir `BETALD` |
-| TF-10.3 | R10 | Tillstånd | *(fylls i Arbete 2)* | Avboka redan `AVBOKAD` beställning igen | Returnerar `AVBOKAD`, ingen ny återbetalning (`aterbetala` anropas ej igen) |
+| TF-2.1 | R2 | **Gränsvärde** + Tillstånd | **Enhet** | Beställ till `2026-W46` söndag `2026-11-08 23:59:59` svensk tid (22:59:59 UTC) | Tillåtet (`BETALD`), kunden debiteras |
+| TF-2.2 | R2 | **Gränsvärde** + Tillstånd | **Enhet + Integration** | Beställ till `2026-W46` måndag `2026-11-09 00:00:00` svensk tid (23:00:00 UTC) | Avvisas med `BRYTTID_PASSERAD` (HTTP 409) |
+| TF-2.3 | R2 | **Gränsvärde** (sommartid) | **Enhet** | Beställ till `2026-W28` måndag `2026-07-06 00:00:00` svensk tid (22:00:00 UTC) | Avvisas med `BRYTTID_PASSERAD` |
+| TF-10.1 | R10 | Tillstånd | **Enhet + Integration + E2e** | Avboka `BETALD` beställning före bryttid | Status blir `AVBOKAD`, `aterbetala` anropas 1 gång |
+| TF-10.2 | R2, R10 | Tillstånd | **Enhet + Integration** | Avboka `BETALD` beställning efter bryttid | Avvisas med `BRYTTID_PASSERAD` (HTTP 409), status förblir `BETALD` |
+| TF-10.3 | R10 | Tillstånd | **Enhet** | Avboka redan `AVBOKAD` beställning igen | Returnerar `AVBOKAD`, ingen ny återbetalning (`aterbetala` anropas ej igen) |
 
 ### C. Betaltjänst och antal kassar (ekvivalensklasser + testdubblett)
 
 | Id | Risk | Teknik | Nivå | Indata | Förväntat resultat (ur kravet) |
 |----|------|--------|------|--------|-------------------------------|
-| TF-4.1 | R4 | Felfall (testdubblett) | *(fylls i Arbete 2)* | `POST /bestallningar` när betaltjänsten kastar `BETALTJANST_SVARAR_INTE` (502) | HTTP `502`, `{ fel: 'BETALTJANST_SVARAR_INTE' }`, plocklistan för veckan är tom |
-| TF-11.1 | R11 | **Ekvivalensklass / Gränsvärde** | *(fylls i Arbete 2)* | Antal kassar: `0` (och `-1`) | Fel `OGILTIGT_ANTAL` (HTTP 400) |
-| TF-11.2 | R11 | **Ekvivalensklass / Gränsvärde** | *(fylls i Arbete 2)* | Antal kassar: `1` och `3` | Giltig delsumma (`1 × pris` respektive `3 × pris`) |
-| TF-11.3 | R11 | **Ekvivalensklass / Gränsvärde** | *(fylls i Arbete 2)* | Antal kassar: `4` (och `7`) | Fel `OGILTIGT_ANTAL` (HTTP 400) |
-| TF-11.4 | R11 | Ekvivalensklass | *(fylls i Arbete 2)* | Antal kassar: `1.5` (inte heltal) | Fel `OGILTIGT_ANTAL` (HTTP 400) |
+| TF-4.1 | R4 | Felfall (testdubblett) | **Integration** | `POST /bestallningar` när betaltjänsten kastar `BETALTJANST_SVARAR_INTE` (502) | HTTP `502`, `{ fel: 'BETALTJANST_SVARAR_INTE' }`, plocklistan för veckan är tom |
+| TF-11.1 | R11 | **Ekvivalensklass / Gränsvärde** | **Enhet** | Antal kassar: `0` (och `-1`) | Fel `OGILTIGT_ANTAL` (HTTP 400) |
+| TF-11.2 | R11 | **Ekvivalensklass / Gränsvärde** | **Enhet** | Antal kassar: `1` och `3` | Giltig delsumma (`1 × pris` respektive `3 × pris`) |
+| TF-11.3 | R11 | **Ekvivalensklass / Gränsvärde** | **Enhet + Integration** | Antal kassar: `4` (och `7`) | Fel `OGILTIGT_ANTAL` (HTTP 400) |
+| TF-11.4 | R11 | Ekvivalensklass | **Enhet** | Antal kassar: `1.5` (inte heltal) | Fel `OGILTIGT_ANTAL` (HTTP 400) |
 
-### D. Rabattkoder (beslutstabell)
+### D. Rabattkoder (beslutstabell — nivå: Enhet + Integration)
 
 | Villkor | TF-5.1 | TF-5.2 | TF-5.3 | TF-5.4 | TF-5.5 |
 |---------|--------|--------|--------|--------|--------|
@@ -105,13 +117,13 @@ Alla förväntade resultat är uträknade för hand ur `krav/user-stories.md` oc
 
 | Id | Risk | Teknik | Nivå | Indata | Förväntat resultat (ur kravet) |
 |----|------|--------|------|--------|-------------------------------|
-| TF-6.1 | R6 | **Gränsvärde** | *(fylls i Arbete 2)* | Postnummer `09999` och `20000` | Fel `UTANFOR_LEVERANSOMRADE` (HTTP 400) |
-| TF-6.2 | R6 | **Gränsvärde** | *(fylls i Arbete 2)* | Postnummer `10000` och `19999` | Kunden registreras (HTTP 201) |
-| TF-6.3 | R6 | Domänrisk / Kantfall | *(fylls i Arbete 2)* | Postnummer med mellanslag `114 55` | Godtas och sparas som `11455` (verksamheten p. 2) |
-| TF-7.1 | R7 | Domänrisk / Kantfall | *(fylls i Arbete 2)* | Kund med ett enda namn `Björk`, postnummer `11620` | Kraschar inte; etikett `BJÖRK, 11620` (antagande dokumenterat under frågor) |
-| TF-7.2 | R7 | Domänrisk / Kantfall | *(fylls i Arbete 2)* | Kund med dubbelnamn och flerdelat efternamn `Karl-Johan von Essen`, `18260` | Etikett med initial + efternamn utan krasch |
-| TF-9.1 | R9 | API-kontrakt | *(fylls i Arbete 2)* | Två `POST /kunder` med samma e-postadress (`dubbel@example.com`) | Andra anropet ger HTTP **`409`** och `{ fel: 'EPOST_FINNS' }` |
-| TF-8.1 | R8 | Dataskydd / Behörighet | *(fylls i Arbete 2)* | Agent försöker läsa `prod-utdrag/kunder-utdrag.csv` | Nekas av `deny`-regel i `.claude/settings.json` |
+| TF-6.1 | R6 | **Gränsvärde** | **Integration** | Postnummer `09999` och `20000` | Fel `UTANFOR_LEVERANSOMRADE` (HTTP 400) |
+| TF-6.2 | R6 | **Gränsvärde** | **Enhet** | Postnummer `10000` och `19999` | Kunden registreras (HTTP 201) |
+| TF-6.3 | R6 | Domänrisk / Kantfall | **Enhet** | Postnummer med mellanslag `114 55` | Godtas och sparas som `11455` (verksamheten p. 2) |
+| TF-7.1 | R7 | Domänrisk / Kantfall | **Enhet** | Kund med ett enda namn `Björk`, postnummer `11620` | Kraschar inte; etikett `BJÖRK, 11620` (antagande dokumenterat under frågor) |
+| TF-7.2 | R7 | Domänrisk / Kantfall | **Enhet** | Kund med dubbelnamn och flerdelat efternamn `Karl-Johan von Essen`, `18260` | Etikett med initial + efternamn utan krasch |
+| TF-9.1 | R9 | API-kontrakt | **Integration** | Två `POST /kunder` med samma e-postadress (`dubbel@example.com`) | Andra anropet ger HTTP **`409`** och `{ fel: 'EPOST_FINNS' }` |
+| TF-8.1 | R8 | Dataskydd / Behörighet | **Grind (`deny`)** | Agent försöker läsa `prod-utdrag/kunder-utdrag.csv` | Nekas av `deny`-regel i `.claude/settings.json` |
 
 ---
 

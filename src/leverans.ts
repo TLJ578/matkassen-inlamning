@@ -33,11 +33,41 @@ export function isoVecka(datum: Date): string {
 }
 
 /**
+ * Returnerar den exakta UTC-tidpunkten för måndag kl. 00.00 svensk tid (Europe/Stockholm)
+ * för givet kalenderdatum (hanterar både vintertid UTC+1 och sommartid UTC+2).
+ */
+function stockholmMidnatt(ar: number, manad: number, dag: number): Date {
+  const utgangspunkt = new Date(Date.UTC(ar, manad, dag, 0, 0, 0));
+  const delar = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Stockholm',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(utgangspunkt);
+  const varde = (typ: string) => Number(delar.find((d) => d.type === typ)?.value ?? '0');
+  const stockholmSomUtc = Date.UTC(
+    varde('year'),
+    varde('month') - 1,
+    varde('day'),
+    varde('hour') % 24,
+    varde('minute'),
+    varde('second'),
+  );
+  const forskjutningMs = stockholmSomUtc - utgangspunkt.getTime();
+  return new Date(utgangspunkt.getTime() - forskjutningMs);
+}
+
+/**
  * Bryttiden för en leveransvecka: sista stund att beställa eller avboka.
- * Efter bryttiden skapas plocklistan och köket börjar packa.
+ * Plocklistan skapas måndag kl. 00.00 svensk tid (Europe/Stockholm), sommar som vinter.
  */
 export function bryttid(vecka: string): Date {
-  return mandagIVecka(vecka);
+  const mandag = mandagIVecka(vecka);
+  return stockholmMidnatt(mandag.getUTCFullYear(), mandag.getUTCMonth(), mandag.getUTCDate());
 }
 
 export function arForeBryttid(nu: Date, vecka: string): boolean {

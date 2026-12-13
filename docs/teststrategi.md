@@ -18,7 +18,7 @@ Skala: **Sannolikhet (S)** 1 = osannolik, 2 = möjlig, 3 = trolig. **Konsekvens 
 | Id | Krav | Område | Risk: vad kan gå fel, för vem och hur märks det | S | K | Värde | Källa | Skäl till bedömningen |
 |----|------|--------|--------------------------------------------------|---|---|-------|-------|-----------------------|
 | **R1** | US-2:6 | Data | Momsen på kvittot räknas som 12 % ovanpå beloppet i stället för 12/112 av beloppet inklusive moms. Kund och bokföring får fel momsbelopp; inget kraschar. | 3 | 3 | **9** | Agenten, verksamheten (p. 4) | Samma formel körs på varje kvitto och ger bokföringsfel för alla kunder. Befintliga tester kopierar kodens felaktiga formel. |
-| **R2** | US-1:3, US-4:2 | Teknik | Beställning eller avbokning tas emot efter bryttiden (svensk tid vs UTC, sommar-/vintertid) efter att plocklistan skapats måndag kl. 00.00 svensk tid. Kunden betalar men kassen packas inte. | 3 | 3 | **9** | Agenten, verksamheten (p. 1, p. 8) | Tidszon saknas i kravet och ~1/3 av veckans beställningar kommer de sista två timmarna på söndag kväll. Nuvarande test ligger flera dygn från gränsen. |
+| **R2** | US-1:3, US-4:2 | Teknik | Beställning eller avbokning tas emot efter bryttiden (svensk tid vs UTC, sommar-/vintertid) efter att plocklistan skapats måndag kl. 00.00 svensk tid. Kunden betalar men kassen packas inte. *(Inträffade 9 nov 2026: 7 kunder, 7 916 kr — nu rättad och täckt av regressionstest `tests/enhet/bryttid.test.ts`.)* | 3 | 3 | **9** | Agenten, verksamheten (p. 1, p. 8), incident 2026-11-09 | Tidszon saknades i kravet och ~1/3 av beställningarna kommer söndag kväll. Regressionstest prövar nu både CET och CEST på sekunden kring midnatt. |
 | **R3** | US-2:5 | Data | Frakt på 59 kr tas ut vid exakt 800,00 kr trots att kravet säger 800 kr eller mer. Kunden betalar 59 kr för mycket på kvittot utan larm. | 3 | 2 | **6** | Agenten, verksamheten (p. 5) | Regeln har en exakt gräns (`>` vs `>=`), inget test ligger på 800 kr och den vanligaste beställningen (2 snabbkassar) kostar exakt 800 kr. |
 | **R4** | US-1:4 | Teknik | Betaltjänsten svarar långsamt eller inte alls, så kunden debiteras utan att beställning skapas eller debiteras dubbelt. | 2 | 3 | **6** | Agenten, verksamheten (p. 7) | Externt beroende utanför Matkassens kontroll; kunden står utan både pengar och matkasse. |
 | **R6** | US-3:1–3 | Data | Riktiga postnummer skrivna med mellanslag (`114 55`) eller på gränsen av leveransområdet (`10000`, `19999`) avvisas. Kunden kan inte registrera sig. | 3 | 2 | **6** | Agenten, verksamheten (p. 2) | De flesta svenska kunder skriver postnummer med mellanslag, och koden kräver exakt `^\d{5}$`. |
@@ -30,11 +30,12 @@ Skala: **Sannolikhet (S)** 1 = osannolik, 2 = möjlig, 3 = trolig. **Konsekvens 
 | **R11** | US-1:2 | Data | Ogiltigt antal kassar (0, negativt, 4, decimaltal) avvisas inte med `OGILTIGT_ANTAL`. | 2 | 2 | **4** | Agenten | Befintligt enhetstest för 0 kassar ligger i en `try/catch` utan garanti att fel kastas. |
 | **R12** | US-3:2 | Användning | Ett felmeddelande på webbsidan hjälper inte kunden att rätta sitt fel. | 2 | 1 | **2** | Agenten | Kunden kan oftast se fältet själv; låg affärsskada per enskilt felmeddelande. |
 | **R13** | US-2 | Användning | En kasse har felstavat eller tomt visningsnamn i listan. | 1 | 1 | **1** | Agenten | Syns direkt vid minsta manuell titt, kostar inget och rättas på en minut. |
+| **R14** | US-2:4 | Teknik | Rabattkodens sista giltighetsdag i `src/rabattkoder.ts:33` beräknas i UTC (`T23:59:59.999Z`) i stället för svensk tid, så koden gäller en timme in på nästa dag (två timmar sommartid). *(Förebyggande fynd efter incidenten 2026-11-09.)* | 2 | 2 | **4** | Förebyggande incidentanalys (Arbete 5) | Samma tidszonsmönster som orsakade incidenten i `leverans.ts`; kravet saknar tidszon för utgångsdatum. |
 
 ### Prioriteringsfördelning per risknivå
 
 - **Hög risk (värde 6–9):** 8 risker (`R1`, `R2`, `R3`, `R4`, `R6`, `R7`, `R8`, `R10`) — testas först och noggrant (normalfall, gränser, felfall).
-- **Medelrisk (värde 3–4):** 3 risker (`R5`, `R9`, `R11`) — regler, kombinationer och kontrakt testas.
+- **Medelrisk (värde 3–4):** 4 risker (`R5`, `R9`, `R11`, `R14`) — regler, kombinationer, tidszoner och kontrakt testas.
 - **Låg risk (värde 1–2):** 2 risker (`R12`, `R13`) — testas minimalt (1 e2e-test för felvisning) eller inte alls.
 
 ---
